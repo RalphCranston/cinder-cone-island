@@ -133,6 +133,29 @@ export class VFXSystem {
     this.activeBeams.push({ line, life: 0.35, maxLife: 0.35 });
   }
 
+  spawnBoatWake(pos, forward, speed01 = 0.5, windSpeed01 = 0.3) {
+    const right = new THREE.Vector3(-forward.z, 0, forward.x).normalize();
+    const spread = 1.05 + windSpeed01 * 0.85;
+    const baseSize = 1.05 + speed01 * 0.85 + windSpeed01 * 0.65;
+    for (const side of [-1, 1]) {
+      const wakePos = pos.clone()
+        .addScaledVector(forward, -2.1)
+        .addScaledVector(right, side * spread);
+      wakePos.y = Math.max(0.18, wakePos.y + 0.12);
+      const drift = right.clone().multiplyScalar(side * (1.2 + windSpeed01 * 1.4))
+        .addScaledVector(forward, -0.6);
+      this.spawnParticle(wakePos, drift, 1.15 + windSpeed01 * 0.45, 0xeefbff, baseSize, this.waterMaterial);
+    }
+  }
+
+  spawnLaserBeam(start, end) {
+    const geom = new THREE.BufferGeometry().setFromPoints([start, end]);
+    const mat = this.beamMaterial.clone();
+    const line = new THREE.Line(geom, mat);
+    this.scene.add(line);
+    this.activeBeams.push({ line, mat, life: 0.38, maxLife: 0.38 });
+  }
+
   update(dt) {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];

@@ -11,6 +11,7 @@ import { EnemyManager, WaveManager } from './enemies/EnemySystems.js';
 import { SlotMachine } from './slotmachine/SlotMachine.js';
 import { MultiplayerManager } from './multiplayer/MultiplayerManager.js';
 import { VFXSystem } from './vfx/VFXSystem.js';
+import { EnvironmentPolish } from './vfx/EnvironmentPolish.js';
 import { SpatialAudio } from './audio/SpatialAudio.js';
 import { HudAndMenu } from './ui/HudAndMenu.js';
 
@@ -127,12 +128,14 @@ async function init() {
 
   // Load Nano Banana PBR textures + Skybox PMREM
   const texLoader = createTextureLoader(renderer);
-  const [basaltPBR, sandPBR, woodPBR, flagTex, foamTex] = await Promise.all([
+  const [basaltPBR, sandPBR, woodPBR, flagTex, foamTex, iconTex] = await Promise.all([
     loadPBRTextureSet('./assets/textures/volcanic_basalt.jpg', { repeat: [14, 14], normalStrength: 3.0, roughness: 0.86, renderer }),
     loadPBRTextureSet('./assets/textures/black_sand.jpg', { repeat: [16, 16], normalStrength: 2.2, roughness: 0.34, renderer }),
     loadPBRTextureSet('./assets/textures/pirate_wood.jpg', { repeat: [2, 2], normalStrength: 2.4, roughness: 0.72, renderer }),
     texLoader.loadAsync('./assets/textures/pirate_flag_striped.jpg').catch(() => null),
-    texLoader.loadAsync('./assets/textures/ocean_foam_detail.png').catch(() => null),
+    texLoader.loadAsync('./assets/textures/ocean_foam_detail.jpg')
+      .catch(() => texLoader.loadAsync('./assets/textures/ocean_foam_detail.png').catch(() => null)),
+    texLoader.loadAsync('./assets/textures/slot_machine_icons.jpg').catch(() => null),
   ]);
 
   if (flagTex) {
@@ -189,10 +192,12 @@ async function init() {
   oppBar.sprite.visible = false;
   scene.add(oppBar.sprite);
 
-  // Downwind animated Wind Flag on left summit rim edge (unobstructed 360° view)
-  const flagAnchor = { x: -3.25, y: ISLAND_CONFIG.summitHeight - 0.1, z: -1.75 };
+  // Downwind animated Wind Flag framed cleanly on the left summit rim edge (unobstructed view!)
+  const flagAnchor = { x: -3.75, y: ISLAND_CONFIG.summitHeight - 0.1, z: -1.65 };
   const windFlag = windOcean.createWindFlag(flagTex, flagAnchor);
   if (windFlag) scene.add(windFlag);
+
+  const envPolish = new EnvironmentPolish(scene, windOcean, sunDir);
 
   // Player Rig (Quest 3 WebXR + Desktop simulator)
   const player = new PlayerRig(camera, renderer, scene);
@@ -232,6 +237,7 @@ async function init() {
   const [
     boatGltf, skelGltf, capGltf, bowGltf, arrowGltf,
     mineGltf, swordGltf, shieldGltf, spyGltf, slotGltf,
+    rockAGltf, rockBGltf, rockCGltf,
   ] = await Promise.all([
     loadGlb('pirate_boat.glb'),
     loadGlb('skeleton_pirate.glb'),
@@ -243,7 +249,22 @@ async function init() {
     loadGlb('shield.glb'),
     loadGlb('spyglass.glb'),
     loadGlb('slot_machine.glb'),
+    loadGlb('rocks_a.glb'),
+    loadGlb('rocks_b.glb'),
+    loadGlb('rocks_c.glb'),
   ]);
+
+  envPolish.buildAll({
+    island: mainIsland,
+    rockGltfs: [rockAGltf, rockBGltf, rockCGltf].filter(Boolean),
+    foamTexture: foamTex,
+  });
+
+  if (iconTex?.image) {
+    spSlot.setIconSheet(iconTex.image);
+    mpArrowSlot.setIconSheet(iconTex.image);
+    mpAttackSlot.setIconSheet(iconTex.image);
+  }
 
   if (slotGltf) {
     spSlot.loadGLB(slotGltf);
@@ -293,7 +314,7 @@ async function init() {
     return res;
   };
   enemies.onCannonFired = (pos) => audio.playCannonBoom(pos);
-  enemies.onBoatWake = (pos, fwd, speed01) => vfx.spawnBoatWake?.(pos, fwd, speed01);
+  enemies.onBoatWake = (pos, fwd, speed01) => vfx.spawnBoatWake?.(pos, fwd, speed01, windOcean.speed01);
   enemies.onSkeletonDied = (pos, isCap) => {
     waveManager.skeletonsSlain++;
     audio.playSkeletonDeath(pos, isCap);
@@ -530,6 +551,7 @@ async function init() {
 
     // Always animate ocean, wind, and flag — even behind start menu!
     windOcean.update(dt);
+    envPolish.update(dt);
     hud.updateWind(windOcean.speed01, windOcean.angleDeg);
     audio.windSpeed01 = windOcean.speed01;
     audio.update();

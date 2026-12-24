@@ -43,11 +43,61 @@ export class SlotMachine extends THREE.Group {
     };
     
     this.currentLabels = [];
+    this.iconSheet = null;
     this.createLabels();
     this.createTimerDial();
     if (scene && !this.parent) {
       scene.add(this);
     }
+  }
+
+  setIconSheet(image) {
+    this.iconSheet = image || null;
+  }
+
+  _drawReelContent(idx, labelText) {
+    const ctx = this.reelContexts[idx];
+    if (!ctx) return;
+    ctx.fillStyle = '#141d26';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#d4a648';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 248, 120);
+
+    // Map label to 4x2 sprite sheet tile (col 0..3, row 0..1)
+    const iconMap = {
+      Jumbo: [0, 0],
+      Triple: [1, 0],
+      Laser: [2, 0],
+      Mine: [3, 0],
+      '+25%': [0, 1],
+      '+50%': [0, 1],
+      '+75%': [0, 1],
+      '+100%': [0, 1],
+      Slow: [3, 1],
+      Medium: [3, 1],
+      Fast: [3, 1],
+      Fastest: [3, 1],
+    };
+    const tile = iconMap[labelText] ?? (idx === 0 && this.mode === 'MultiplayerAttackForce' ? [1, 1] : (idx === 1 && this.mode === 'MultiplayerAttackForce' ? [2, 1] : null));
+
+    if (this.iconSheet && tile) {
+      const iw = this.iconSheet.width / 4;
+      const ih = this.iconSheet.height / 2;
+      ctx.drawImage(this.iconSheet, tile[0] * iw, tile[1] * ih, iw, ih, 10, 14, 100, 100);
+      ctx.fillStyle = '#ffe59c';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, 182, 64);
+    } else {
+      ctx.fillStyle = '#ffe59c';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, 128, 64);
+    }
+    this.reelTextures[idx].needsUpdate = true;
   }
 
   get isAvailable() {
@@ -242,12 +292,7 @@ export class SlotMachine extends THREE.Group {
       const val = col[Math.floor(Math.random() * col.length)];
       result.push(val);
       
-      const ctx = this.reelContexts[i];
-      ctx.fillStyle = '#222';
-      ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(val, 128, 64);
-      this.reelTextures[i].needsUpdate = true;
+      this._drawReelContent(i, val);
     }
     
     let payload = { raw: result };

@@ -222,7 +222,7 @@ export class PlayerRig {
       return root;
     };
 
-    attach('bow', bowGltf, new THREE.BoxGeometry(0.05, 0.9, 0.05), new THREE.MeshStandardMaterial({ color: 0x6b3e1f }), [-0.26, -0.34, -0.68], [0.15, 0.12, 0.25], 0.72);
+    attach('bow', bowGltf, new THREE.BoxGeometry(0.05, 0.9, 0.05), new THREE.MeshStandardMaterial({ color: 0x6b3e1f }), [-0.24, -0.26, -0.66], [0.05, -0.2, 0.14], 0.68);
     attach('sword', swordGltf, new THREE.BoxGeometry(0.05, 0.08, 0.85), new THREE.MeshStandardMaterial({ color: 0xc2c8ce, metalness: 0.85, roughness: 0.3 }), [0.34, -0.26, -0.52], [-0.4, 0, 0], 0.95);
     attach('shield', shieldGltf, new THREE.CylinderGeometry(0.32, 0.32, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 }), [-0.36, -0.28, -0.56], [Math.PI * 0.5, 0, 0], 0.95);
     const spyMesh = attach('spyglass', spyGltf, new THREE.CylinderGeometry(0.06, 0.08, 0.42, 12), new THREE.MeshStandardMaterial({ color: 0xc99c36, metalness: 0.85, roughness: 0.25 }), [0.24, -0.16, -0.45], [Math.PI * 0.5, 0, 0], 0.95);
