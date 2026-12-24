@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Cinder Cone Island — WebXR</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #071929;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f4f7fb;
+      user-select: none;
+    }
+    #app { width: 100%; height: 100%; position: relative; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Menu Overlay */
+    #menu-overlay {
+      position: absolute; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 35%, rgba(16, 48, 72, 0.42), rgba(4, 14, 24, 0.84));
+      backdrop-filter: blur(6px);
+      transition: opacity 0.3s ease;
+    }
+    #menu-overlay.hidden { opacity: 0; pointer-events: none; }
+    .menu-card {
+      width: min(560px, 92vw);
+      padding: 28px 30px;
+      border-radius: 18px;
+      background: rgba(10, 24, 38, 0.84);
+      border: 1px solid rgba(255, 214, 130, 0.38);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.55);
+      text-align: center;
+    }
+    .game-title {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, #ffe299, #ff9d3b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      font-size: 14px; color: #9ec5df; margin-bottom: 20px;
+    }
+    .btn-row { display: grid; gap: 10px; margin-bottom: 14px; }
+    .btn-row.cols-2 { grid-template-columns: 1fr 1fr; }
+    button {
+      cursor: pointer; border: none; border-radius: 10px;
+      padding: 12px 16px; font-size: 15px; font-weight: 700;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    button:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(180deg, #ffb347, #e06d1b);
+      color: #18100a;
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #edf4fb;
+    }
+    .btn-vr {
+      background: linear-gradient(180deg, #27c7d9, #0c7e9e);
+      color: #061822;
+      width: 100%;
+    }
+    .mp-section {
+      margin-top: 12px; padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,0.14);
+      text-align: left;
+    }
+    .mp-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #ffd180; margin-bottom: 8px; }
+    .join-row { display: flex; gap: 8px; margin-top: 8px; }
+    input#room-code-input {
+      flex: 1; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(0,0,0,0.35); color: #fff;
+      font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em;
+      text-align: center;
+    }
+    #room-status {
+      margin-top: 10px; font-size: 13px; color: #9be8ff; text-align: center; min-height: 18px;
+    }
+    .controls-hint {
+      margin-top: 16px; font-size: 12px; color: #8cb2ca; line-height: 1.5; text-align: center;
+    }
+
+    /* Desktop In-Game HUD */
+    #hud-overlay {
+      position: absolute; inset: 0; z-index: 10; pointer-events: none;
+      display: none;
+    }
+    #hud-overlay.visible { display: block; }
+    #crosshair {
+      position: absolute; left: 50%; top: 50%;
+      width: 14px; height: 14px; margin: -7px 0 0 -7px;
+      border: 2px solid rgba(255, 232, 160, 0.85);
+      border-radius: 50%;
+      box-shadow: 0 0 6px rgba(0,0,0,0.65);
+    }
+    .hud-top {
+      position: absolute; top: 14px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    }
+    .hud-pill {
+      padding: 8px 14px; border-radius: 10px;
+      background: rgba(8, 22, 34, 0.68);
+      border: 1px solid rgba(255,255,255,0.18);
+      font-size: 13px; font-weight: 600;
+      backdrop-filter: blur(4px);
+    }
+    .hp-bar-wrap {
+      width: 190px; height: 12px; border-radius: 6px;
+      background: rgba(0,0,0,0.55); overflow: hidden; margin-top: 5px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    #hp-fill {
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, #e74c3c, #2ecc71);
+      transition: width 0.15s ease;
+    }
+    .hud-bottom {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 10px; align-items: center;
+    }
+    #damage-vignette {
+      position: absolute; inset: 0; pointer-events: none; z-index: 9;
+      background: radial-gradient(circle, transparent 52%, rgba(220, 30, 20, 0.58) 100%);
+      opacity: 0; transition: opacity 0.15s ease;
+    }
+    #banner-msg {
+      position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+      padding: 10px 22px; border-radius: 12px;
+      background: rgba(10, 26, 40, 0.85);
+      border: 1px solid rgba(255, 209, 102, 0.6);
+      font-size: 20px; font-weight: 800; color: #ffe08a;
+      opacity: 0; transition: opacity 0.25s ease;
+      text-align: center;
+    }
+    #banner-msg.visible { opacity: 1; }
+    #spyglass-overlay {
+      position: absolute; inset: 0; pointer-events: none; z-index: 8;
+      opacity: 0; transition: opacity 0.12s ease;
+      background: radial-gradient(circle at 50% 50%, transparent 32%, rgba(0,0,0,0.92) 34%);
+    }
+    #spyglass-overlay.visible { opacity: 1; }
+  </style>
+  <script type="module" crossorigin src="./assets/index-FJZi0wdu.js"></script>
+</head>
+<body>
+  <div id="app">
+    <div id="damage-vignette"></div>
+    <div id="spyglass-overlay"></div>
+
+    <div id="hud-overlay">
+      <div class="hud-top">
+        <div class="hud-pill">
+          <div id="hp-label">HP: 100 / 100</div>
+          <div class="hp-bar-wrap"><div id="hp-fill"></div></div>
+        </div>
+        <div class="hud-pill" id="wave-label">Wave 1 · Remaining: 0</div>
+        <div class="hud-pill" id="wind-label">Wind: 20%</div>
+      </div>
+      <div id="banner-msg"></div>
+      <div id="crosshair"></div>
+      <div class="hud-bottom">
+        <div class="hud-pill" id="tool-label">[2] Bow &amp; Arrow</div>
+        <div class="hud-pill" id="arrow-label">Standard Bomb (∞)</div>
+        <div class="hud-pill" id="mp-label" style="display:none;"></div>
+      </div>
+    </div>
+
+    <div id="menu-overlay">
+      <div class="menu-card">
+        <div class="game-title">CINDER CONE ISLAND</div>
+        <div class="subtitle">WebXR · Meta Quest 3 / 3S · Three.js + Blender + Nano Banana PBR</div>
+
+        <div class="btn-row">
+          <button id="btn-sp" class="btn-primary">Play Single Player</button>
+          <button id="btn-vr" class="btn-vr" style="display:none;">Enter VR (Quest 3 / 3S)</button>
+        </div>
+
+        <div class="mp-section">
+          <div class="mp-label">2-Player Private Room (Join Code)</div>
+          <div class="btn-row cols-2">
+            <button id="btn-host-coop" class="btn-secondary">Host 2P Co-op</button>
+            <button id="btn-host-pvp" class="btn-secondary">Host 1v1 Duel</button>
+          </div>
+          <div class="join-row">
+            <input id="room-code-input" maxlength="6" placeholder="JOIN CODE" />
+            <button id="btn-join" class="btn-secondary">Join Room</button>
+          </div>
+          <div id="room-status"></div>
+        </div>
+
+        <div class="controls-hint">
+          <b>Desktop:</b> Click to lock mouse · <b>1</b> Spyglass (RMB zoom) · <b>2</b> Bow (LMB draw/fire, <b>Q</b> special) · <b>3</b> Sword &amp; Shield (LMB slash, RMB block) · <b>G/H</b> Wind down/up · <b>E</b> Spin Slot · <b>R</b> Restart<br/>
+          <b>Quest 3 VR:</b> Physical body holsters OR A/B/X/Y buttons · Thumbstick snap-turn · Shoot slot bullseye button!
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
